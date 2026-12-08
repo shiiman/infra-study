@@ -4,6 +4,8 @@
 # terraform
 .terraform/
 .terraform.lock.hcl
+!/gcp/lesson3/*/.terraform.lock.hcl
+!/gcp/lesson4/*/.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 crash.log

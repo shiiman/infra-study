@@ -4,6 +4,20 @@
 
 実施前に [セキュリティ更新と既存環境への適用時の注意](security-maintenance.md) を確認してください。
 
+## 第3回の復習と第4回のハンズオン前の確認
+
+HashiCorp の CI に関する調査中は、教材に同梱したロックと、以前から使っている確認済みの Terraform を使用します。第3回と第4回の各ステップでは、Google provider `8.11.0` のバージョンとチェックサムをロックしています。[HashiCorp の告知](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)
+
+Cloud Shell（Linux x86_64）で、Terraform を実行する前に次のコマンドを実行してください。講師側で保管していた Terraform `1.17.1` の実行ファイルと照合します。
+
+```bash
+printf '%s  %s\n' '1eaecd79a92a0114d70017b5d5e274c12e5b4561d971ff0b5e24073cddd287dc' "$(command -v terraform)" | sha256sum -c -
+```
+
+- `OK` と表示されたら、教材をコピーし、各ステップで `terraform init -lockfile=readonly` を実行してください。
+- Terraform がない場合や照合に失敗した場合は、新規インストールや更新を保留し、講師へ連絡してください。確認済みの環境が用意できるまでは、コード確認と講師デモまで進めてください。
+- ロックの不足やチェックサムの不一致が出た場合は、ロックを削除したり `-upgrade` で再生成したりせず、講師に連絡してください。
+
 ## 第3回の初回設定
 
 第1回で作成済みのtfstate用GCSバケットを使用します。第3回の開始用教材をコピーします。第1・2回の講義資料と手順は変更しません。
@@ -36,10 +50,10 @@ cd "0. before"
 python3 ~/infra-study/gcp/tools/configure.py
 ```
 
-次回以降は入力不要で、保存済みの3項目が反映されます。表示された値を確認してください。
+次回以降は入力不要で、保存済みの3項目が反映されます。表示された値を確認してください。以下は第3・4回の手順です。
 
 ```bash
-terraform init
+terraform init -lockfile=readonly
 terraform plan
 terraform apply
 ```
