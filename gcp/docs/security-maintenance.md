@@ -2,7 +2,7 @@
 
 > **2026-12-08 の暫定案内**
 >
-> HashiCorp の調査中は、下記の過去の検証や更新時に使用した `terraform init -upgrade` の実行を保留します。第3回の復習と第4回のハンズオンでは [初期化前の確認](handson-step-workflow.md#第3回の復習と第4回のハンズオン前の確認) を参照してください。
+> HashiCorp の調査中は、下記の過去の検証や更新時に使用した `terraform init -upgrade` の実行を保留します。第3〜8回では [初期化前の確認](handson-step-workflow.md#terraform-の初期化前の確認)、第10回では [実技試験の事前準備](../lesson10/exam2_practical.md#terraform-の事前準備) を参照してください。
 
 ## 対象と更新方針
 

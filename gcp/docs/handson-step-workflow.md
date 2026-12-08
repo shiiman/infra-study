@@ -4,9 +4,9 @@
 
 実施前に [セキュリティ更新と既存環境への適用時の注意](security-maintenance.md) を確認してください。
 
-## 第3回の復習と第4回のハンズオン前の確認
+## Terraform の初期化前の確認
 
-HashiCorp の CI に関する調査中は、教材に同梱したロックと、以前から使っている確認済みの Terraform を使用します。第3回と第4回の各ステップでは、Google provider `8.11.0` のバージョンとチェックサムをロックしています。[HashiCorp の告知](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)
+HashiCorp の CI に関する調査中は、教材に同梱したロックと、以前から使っている確認済みの Terraform を使用します。第3〜8回の各ステップでは、Google provider `8.11.0` のバージョンとチェックサムをロックしています。[HashiCorp の告知](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)
 
 Cloud Shell（Linux x86_64）で、`~/infra-study` を講義で指定した版に更新してから次のコマンドを実行してください。すでに `~/bin/terraform` が講師環境の Terraform `1.17.1` と一致する場合は、そのまま使います。未導入の場合やハッシュが異なる場合は、公式配布元から同じ版を取得し、講師環境の SHA-256 と一致したときだけインストールします。
 
@@ -48,7 +48,7 @@ cd "0. before"
 python3 ~/infra-study/gcp/tools/configure.py
 ```
 
-次回以降は入力不要で、保存済みの3項目が反映されます。表示された値を確認してください。以下は第3・4回の手順です。
+次回以降は入力不要で、保存済みの3項目が反映されます。表示された値を確認してください。
 
 ```bash
 terraform init -lockfile=readonly
@@ -77,7 +77,7 @@ python3 ~/infra-study/gcp/tools/configure.py
 └── 2. loadbalancer/
 ```
 
-Terraformは、選択したステップの中で `init → plan → apply` の順に実行します。同じ回の全ステップでGCS backendのbucket・prefixを揃えるため、ディレクトリが変わっても同じstateを引き継ぎます。各ディレクトリの初回は `terraform init` が必要です。ローカルのstateや `.terraform` を手動コピーする必要はありません。
+Terraformは、選択したステップの中で `init → plan → apply` の順に実行します。同じ回の全ステップでGCS backendのbucket・prefixを揃えるため、ディレクトリが変わっても同じstateを引き継ぎます。各ディレクトリの初回は `terraform init -lockfile=readonly` が必要です。ローカルのstateや `.terraform` を手動コピーする必要はありません。
 
 前のステップや別の宿題の内容は、別ディレクトリに残ります。古いステップでapplyやdestroyを実行せず、現在の構成に対応するステップを使用してください。
 

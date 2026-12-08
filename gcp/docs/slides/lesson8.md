@@ -547,6 +547,9 @@ SLO               SLO モニタリング        SLO
 
 ◼サンプルコードを更新
   cd ~/infra-study && git pull
+
+◼Terraform を確認・セットアップする
+  bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
   cd ~/works/lesson8
 
 ★★ 第7回のリソースは destroy 済みですか ★★
@@ -577,7 +580,7 @@ Cloud Run / Cloud Storage / ロードバランサなど
 configure.py：project ID・user name・bucket だけを反映します
 DNSなど各回固有の値は、コピー後に確認・設定してください。
 
-terraform init
+terraform init -lockfile=readonly
 terraform plan, terraform apply
 
 第7回のCI/CDは含めていません。
@@ -786,7 +789,7 @@ resource "google_storage_bucket_iam_member" "sink_writer" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼確認
@@ -997,7 +1000,7 @@ resource "google_monitoring_dashboard" "app" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼ダッシュボードを見る
@@ -1250,7 +1253,7 @@ resource "google_monitoring_alert_policy" "uptime" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ★ 5分ほどで Slack に飛びます

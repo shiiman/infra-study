@@ -668,6 +668,9 @@ options:
 
 ◼サンプルコードを更新
   cd ~/infra-study && git pull
+
+◼Terraform を確認・セットアップする
+  bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
   cd ~/works/lesson7
 
 ★★ 第6回のリソースは destroy 済みですか ★★
@@ -703,7 +706,7 @@ Cloud Storage / バックエンドバケット / ロードバランサ
 
 configure.py：project ID・user name・bucketだけを反映
 
-terraform init
+terraform init -lockfile=readonly
 terraform plan, terraform apply
 
 今日は、この構成に自動デプロイの仕組みを追加します。
@@ -863,7 +866,7 @@ resource "google_artifact_registry_repository_iam_member" "build_writer" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼確認
@@ -956,7 +959,7 @@ cloudbuild_repository = ""
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼確認
@@ -1201,7 +1204,7 @@ resource "google_service_account_iam_member" "build_act_as_run" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ★ 数秒で終わります
@@ -1505,7 +1508,7 @@ resource "google_service_account_iam_member" "gha_wif" {
   ])
 }
 
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ★ principalSet:// で始まるのが、外部IDを指す書き方です
