@@ -350,6 +350,9 @@ PostgreSQL互換の高性能DB。AWSのAuroraに近い
 ◼サンプルコードを更新
   cd ~/infra-study && git pull
 
+◼Terraform を確認・セットアップする
+  bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
+
 ※ 第3回のリソースは destroy しておいてください
    同じ名前のVPCを作るので、残っていると衝突します
 ```
@@ -368,7 +371,7 @@ python3 ~/infra-study/gcp/tools/configure.py
 第2・3回の構成を再作成します。
 ネットワーク / Web VM / ロードバランサ / DNS / SSL証明書
 
-terraform init
+terraform init -lockfile=readonly
 terraform plan, terraform apply
 
 証明書の発行を待つ間に、次の解説へ進みます。
@@ -902,7 +905,7 @@ resource "google_memorystore_instance" "cache" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan
   terraform apply
 
@@ -1110,7 +1113,7 @@ precondition: var.db_password != ""    ← 空のまま apply したら止める
 ```
   read -rs TF_VAR_db_password      ← [自分の名前] を入力(画面には出ない)
   export TF_VAR_db_password
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan
   terraform apply
   unset TF_VAR_db_password
@@ -1532,7 +1535,7 @@ Spanner には DBユーザーもパスワードも無い
 ```
   read -rs TF_VAR_db_password      ← このディレクトリには Cloud SQL のコードも入っている
   export TF_VAR_db_password           値は Step3 と同じ([自分の名前])
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan
   terraform apply
   unset TF_VAR_db_password
