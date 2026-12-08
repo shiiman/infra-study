@@ -20,14 +20,9 @@
 
 ---
 
-## Terraform の事前準備
+## 実技の事前準備
 
-試験開始前に、Cloud Shell で教材を更新して Terraform を確認します。
-
-```bash
-cd ~/infra-study && git pull
-bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
-```
+試験開始前に、Cloud Shell で `cd ~/infra-study && git pull` を実行して教材を更新します。
 
 提出用リポジトリを clone し、自分のブランチに切り替えたら、作業ディレクトリで下記を実行します。`terraform-starter` に入っているのは Terraform と provider のバージョン要件、およびロックファイルです。リソースのコードは各自で作成してください。
 
@@ -36,7 +31,7 @@ cp ~/infra-study/gcp/lesson10/terraform-starter/{versions.tf,.terraform.lock.hcl
 terraform init -lockfile=readonly
 ```
 
-セットアップや初期化でエラーが出たら、ロックを更新せず、試験開始前に講師に共有してください。
+初期化でエラーが出たら、ロックを更新せず、試験開始前に講師に共有してください。
 
 ## 提出方法
 

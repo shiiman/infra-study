@@ -547,9 +547,6 @@ SLO               SLO モニタリング        SLO
 
 ◼サンプルコードを更新
   cd ~/infra-study && git pull
-
-◼Terraform を確認・セットアップする
-  bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
   cd ~/works/lesson8
 
 ★★ 第7回のリソースは destroy 済みですか ★★

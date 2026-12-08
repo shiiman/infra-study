@@ -350,9 +350,6 @@ PostgreSQL互換の高性能DB。AWSのAuroraに近い
 ◼サンプルコードを更新
   cd ~/infra-study && git pull
 
-◼Terraform を確認・セットアップする
-  bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
-
 ※ 第3回のリソースは destroy しておいてください
    同じ名前のVPCを作るので、残っていると衝突します
 ```

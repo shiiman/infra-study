@@ -668,9 +668,6 @@ options:
 
 ◼サンプルコードを更新
   cd ~/infra-study && git pull
-
-◼Terraform を確認・セットアップする
-  bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
   cd ~/works/lesson7
 
 ★★ 第6回のリソースは destroy 済みですか ★★

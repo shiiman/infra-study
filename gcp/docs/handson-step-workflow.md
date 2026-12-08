@@ -8,13 +8,7 @@
 
 HashiCorp の CI に関する調査中は、教材に同梱したロックと、以前から使っている確認済みの Terraform を使用します。第3〜8回の各ステップでは、Google provider `8.11.0` のバージョンとチェックサムをロックしています。[HashiCorp の告知](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)
 
-Cloud Shell（Linux x86_64）で、`~/infra-study` を講義で指定した版に更新してから次のコマンドを実行してください。すでに `~/bin/terraform` が講師環境の Terraform `1.17.1` と一致する場合は、そのまま使います。未導入の場合やハッシュが異なる場合は、公式配布元から同じ版を取得し、講師環境の SHA-256 と一致したときだけインストールします。
-
-```bash
-bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
-```
-
-セットアップが成功したら、教材をコピーし、各ステップで `terraform init -lockfile=readonly` を実行してください。セットアップや初期化でエラーが出たときは、表示された内容を講師に共有し、一緒に解消してから実習を再開します。ロックを削除したり `-upgrade` で再生成したりしないでください。
+第3回で更新した Terraform を使用します。Cloud Shell で `~/infra-study` を更新し、ロックファイルを含めて作業ディレクトリに教材をコピーしてください。各ステップの初期化には `terraform init -lockfile=readonly` を使用します。初期化でエラーが出たときは、表示された内容を講師に共有してください。ロックを削除したり `-upgrade` で再生成したりしないでください。
 
 ## 第3回の初回設定
 

@@ -473,9 +473,6 @@ GKEは「Standardか Autopilotか」を選ぶ
 ◼サンプルコードを更新
   cd ~/infra-study && git pull
 
-◼Terraform を確認・セットアップする
-  bash ~/infra-study/gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
-
 ※ 第4回のリソースは destroy しておいてください
    同じ名前のVPCを作るので、残っていると衝突します
 ```

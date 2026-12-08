@@ -224,7 +224,6 @@ Cloud Router で構成
 
 ◼サンプルコードを更新
   cd ~/infra-study && git pull
-  bash gcp/tools/setup-terraform.sh && export PATH="$HOME/bin:$PATH"
 
 ※ 第2回のリソースは destroy しておいてください
    同じ名前のVPCを作るので、残っていると衝突します
