@@ -624,7 +624,7 @@ python3 ~/infra-study/gcp/tools/configure.py
   ネットワーク / Memorystore / Spanner / Cloud Run /
   サーバレスNEG / グローバルIP / SSL証明書 / DNS
 
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ※ ロードバランサのフロント側は、今回パスルール付きで作ります
@@ -777,7 +777,7 @@ resource "google_storage_bucket_object" "index" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼確認
@@ -812,7 +812,7 @@ cd ~/works/lesson6 && cp -rf ~/infra-study/gcp/lesson6/"2. cdn" ./
 cd "2. cdn"
 python3 ~/infra-study/gcp/tools/configure.py
 
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ※ 証明書の発行とロードバランサの伝播に7〜10分かかります
@@ -1119,7 +1119,7 @@ resource "google_storage_bucket_iam_member" "public" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼もう一度アクセス

@@ -266,7 +266,7 @@ python3 ~/infra-study/gcp/tools/configure.py
 0. before は、前回のネットワークの完成コードです。
 VPC / public・private subnet / Cloud Router / Cloud NAT
 
-terraform init
+terraform init -lockfile=readonly
 terraform plan, terraform apply
 
 
@@ -439,7 +439,7 @@ resource "google_compute_instance" "web" {
 **[本文]**
 
 ```text
-terraform init
+terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼確認(主な項目のみ抜粋)
@@ -894,7 +894,7 @@ resource "google_compute_global_forwarding_rule" "web_http" {
 **[本文]**
 
 ```text
-terraform init
+terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼LBの外部IPを確認（環境ごとに異なる）
@@ -1136,7 +1136,7 @@ resource "google_dns_record_set" "web" {
 **[本文]**
 
 ```text
-terraform init
+terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼DNSが引けるか確認
@@ -1271,7 +1271,7 @@ resource "google_compute_global_forwarding_rule" "web_https" {
 **[本文]**
 
 ```text
-terraform init
+terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 

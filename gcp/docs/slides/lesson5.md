@@ -498,7 +498,7 @@ python3 ~/infra-study/gcp/tools/configure.py
 ネットワーク / VM / DNS / SSL証明書 / Memorystore / Spanner
 LBのフロント側は今回の後半で作ります。
 
-terraform init
+terraform init -lockfile=readonly
 terraform plan, terraform apply
 
 作成には時間がかかります。待っている間に「コンテナの歴史」へ進みます。
@@ -580,7 +580,7 @@ resource "google_artifact_registry_repository" "app" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼確認
@@ -864,7 +864,7 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ★ Cloud Run の作成は1分程度です
@@ -1075,7 +1075,7 @@ resource "google_cloud_run_v2_service" "app" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ★ 追加したのは vpc_access ブロックだけです
@@ -1340,7 +1340,7 @@ resource "google_compute_global_forwarding_rule" "https" {
 **[本文]**
 
 ```
-  terraform init
+  terraform init -lockfile=readonly
   terraform plan, terraform apply
 
 ◼カスタムドメインでアクセス

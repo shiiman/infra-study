@@ -4,6 +4,12 @@
 
 実施前に [セキュリティ更新と既存環境への適用時の注意](security-maintenance.md) を確認してください。
 
+## Terraform の初期化前の確認
+
+HashiCorp の CI に関する調査中は、教材に同梱したロックと、以前から使っている確認済みの Terraform を使用します。第3〜8回の各ステップでは、Google provider `8.11.0` のバージョンとチェックサムをロックしています。[HashiCorp の告知](https://discuss.hashicorp.com/t/hcsec-2026-64-security-update-regarding-hashicorp-ci-systems/78844)
+
+第3回で更新した Terraform を使用します。Cloud Shell で `~/infra-study` を更新し、ロックファイルを含めて作業ディレクトリに教材をコピーしてください。各ステップの初期化には `terraform init -lockfile=readonly` を使用します。初期化でエラーが出たときは、表示された内容を講師に共有してください。ロックを削除したり `-upgrade` で再生成したりしないでください。
+
 ## 第3回の初回設定
 
 第1回で作成済みのtfstate用GCSバケットを使用します。第3回の開始用教材をコピーします。第1・2回の講義資料と手順は変更しません。
@@ -39,7 +45,7 @@ python3 ~/infra-study/gcp/tools/configure.py
 次回以降は入力不要で、保存済みの3項目が反映されます。表示された値を確認してください。
 
 ```bash
-terraform init
+terraform init -lockfile=readonly
 terraform plan
 terraform apply
 ```
@@ -65,7 +71,7 @@ python3 ~/infra-study/gcp/tools/configure.py
 └── 2. loadbalancer/
 ```
 
-Terraformは、選択したステップの中で `init → plan → apply` の順に実行します。同じ回の全ステップでGCS backendのbucket・prefixを揃えるため、ディレクトリが変わっても同じstateを引き継ぎます。各ディレクトリの初回は `terraform init` が必要です。ローカルのstateや `.terraform` を手動コピーする必要はありません。
+Terraformは、選択したステップの中で `init → plan → apply` の順に実行します。同じ回の全ステップでGCS backendのbucket・prefixを揃えるため、ディレクトリが変わっても同じstateを引き継ぎます。各ディレクトリの初回は `terraform init -lockfile=readonly` が必要です。ローカルのstateや `.terraform` を手動コピーする必要はありません。
 
 前のステップや別の宿題の内容は、別ディレクトリに残ります。古いステップでapplyやdestroyを実行せず、現在の構成に対応するステップを使用してください。
 

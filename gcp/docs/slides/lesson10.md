@@ -279,7 +279,7 @@ gcloud compute regions describe asia-northeast1 --project=[プロジェクトID]
 
   4問 / 60分 / 100点
 
-  問題文: gcp/lesson10/exam2_practical.md
+  問題文・実技の事前準備: gcp/lesson10/exam2_practical.md
 
 ◼4問は続き物です
 
@@ -395,7 +395,7 @@ gcloud compute regions describe asia-northeast1 --project=[プロジェクトID]
 ```
 ◼60分です
 
-  問題文: gcp/lesson10/exam2_practical.md
+  問題文・実技の事前準備: gcp/lesson10/exam2_practical.md
 
 ★ 残り15分・5分でアナウンスします
 ★ 詰まったら、次の問題に進んでも構いません

@@ -8,7 +8,8 @@
 |---|---|---|
 | `exam1_questions.md` | 試験1(選択式15問)の問題 | 受講者 |
 | `exam1_answers.md` | 試験1の解答と解説 | **講師のみ**(結果発表で使う) |
-| `exam2_practical.md` | 試験2(Terraform実技4問)の問題 | 受講者 |
+| `exam2_practical.md` | 試験2(Terraform実技4問)の問題と事前準備 | 受講者 |
+| `terraform-starter/` | Terraform と provider のバージョン要件、ロックファイル | 受講者 |
 | `exam2_scoring.md` | 試験2の採点基準 | **講師のみ** |
 | `exam_scoring_template.csv` | 採点用スプレッドシートの雛形 | 講師 |
 | `1. question1/` 〜 `4. question4/` | 試験2の模範解答 | **講師のみ**(終了後に公開) |

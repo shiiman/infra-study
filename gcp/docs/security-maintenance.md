@@ -1,5 +1,9 @@
 # GCP 教材のセキュリティ更新
 
+> **2026-12-08 の暫定案内**
+>
+> HashiCorp の調査中は、下記の過去の検証や更新時に使用した `terraform init -upgrade` の実行を保留します。第3〜8回では [初期化前の確認](handson-step-workflow.md#terraform-の初期化前の確認)、第10回では [実技試験の事前準備](../lesson10/exam2_practical.md#実技の事前準備) を参照してください。
+
 ## 対象と更新方針
 
 2026-11-05 に GCP 教材の OS、コンテナ、Go の依存関係、GitHub Actions を確認した。
