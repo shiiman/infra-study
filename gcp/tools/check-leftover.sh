@@ -108,6 +108,7 @@ echo "--- 課金はほぼ無いが、次回の apply が名前衝突で失敗す
 check "VPC ネットワーク"           gcloud compute networks list
 check "サブネット"                 gcloud compute networks subnets list
 check "Cloud Armor ポリシー"       gcloud compute security-policies list
+check "Secret Manager のシークレット" gcloud secrets list
 echo
 
 # Direct VPC egress が確保したIP。これが残っている間はサブネットが消せない。

@@ -52,9 +52,15 @@ class ConfigureTest(unittest.TestCase):
                 import re
                 old = {key: re.search(rf'(?m)^\s*{key}\s*=\s*"([^"]*)"', text)[1]
                        for key, text in [('bucket', old_common), ('project_id', old_vars), ('user_name', old_vars)]}
-                actual = configure.render((self.work / 'common.tf').read_text(),
-                                          (self.work / 'terraform.tfvars').read_text(), old)
-                self.assertEqual(actual, (old_common, old_vars))
+                actual_common, actual_vars = configure.render((self.work / 'common.tf').read_text(),
+                                                              (self.work / 'terraform.tfvars').read_text(), old)
+                # db_password の行がある回(第5回)は user_name と同じ値が入るので、それも元に戻す。
+                db = re.search(r'(?m)^\s*db_password\s*=\s*"([^"]*)"', old_vars)
+                if db:
+                    self.assertIn(f'db_password = "{profile["user_name"]}"',
+                                  (self.work / 'terraform.tfvars').read_text())
+                    actual_vars = configure.assignment(actual_vars, 'db_password', db[1])
+                self.assertEqual((actual_common, actual_vars), (old_common, old_vars))
                 self.assertIn(profile['project_id'], (self.work / 'terraform.tfvars').read_text())
                 self.assertEqual((self.work / 'terraform.tfstate').read_text(), 'stateの検証用')
                 snapshot = [(self.work / f).read_bytes() for f in ('common.tf', 'terraform.tfvars')]
@@ -75,6 +81,19 @@ class ConfigureTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual((self.work / 'common.tf').read_bytes(), original[0])
         self.assertFalse(self.config.exists())
+
+    def test_db_password_is_filled_only_when_declared(self):
+        # 第5回は db_password の行があり、user_name と同じ値が入る。
+        self.copy(ROOT / 'gcp/lesson5/0. before')
+        result = self.run_script(stdin='example-project\ntest-user\nexample-state\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = (self.work / 'terraform.tfvars').read_text()
+        self.assertIn('db_password = "test-user"', text)
+        self.assertNotIn('test-user', result.stdout.split('db_password')[1])
+        # 第3回には行が無いので、足さない。
+        self.copy(ROOT / 'gcp/lesson3/0. before')
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertNotIn('db_password', (self.work / 'terraform.tfvars').read_text())
 
     def test_repository_and_symlink_are_rejected(self):
         self.assertNotEqual(self.run_script(cwd=ROOT / 'gcp/lesson3/0. before').returncode, 0)
