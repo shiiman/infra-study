@@ -25,7 +25,7 @@
 | まとめ・宿題 | 10分 | S43〜S51 |
 
 > **待ち時間**
-> - S14b `0. before` の apply: 約20分(Spanner/Memorystore/証明書を含む)
+> - S14b `0. before` の apply: 約7分(27リソース。実測7分08秒。Memorystore 6分・Cloud SQL 3分半が並行で作られる。証明書の発行は apply 後も続く)
 > - S19 イメージのビルドとpush: 約2分(Cloud Shellでビルドする。実測112秒+push 4秒)
 > - S41 ロードバランサの伝播: **約7分30秒**(実測)
 >
@@ -142,51 +142,60 @@
 ```
 ◼前回やったこと
 
-GCPのマネージドDBは接続方式が4種類ある
-  Google API経由     Spanner / BigQuery
-  PSC(前回使った)   Cloud SQL / Memorystore
-  VPCピアリング       Cloud SQL / Memorystore(旧方式)
-  Auth Proxy         Cloud SQL(別解)
+- GCPのマネージドDBは接続方式が4種類ある
+    Google API経由     Spanner / BigQuery
+    PSC(前回使った)     Cloud SQL / Memorystore
+    VPCピアリング       Cloud SQL / Memorystore(旧方式)
+    Auth Proxy         Cloud SQL(別解)
 
-Spanner: 主キーの設計が全て。IAMで認証。パスワードが無い
-Memorystore for Valkey: PSCで、自分のVPCの中にエンドポイントIPを1つ立てた
-
-★ 今日この「接続方式」がもう一度出てきます
+- Spanner: 主キーの設計が全て。IAMで認証。パスワードが無い
+- Cloud SQL: PostgreSQL。PSCで接続、REGIONALで自動フェイルオーバー
+- Memorystore for Valkey: PSCで、自分のVPCの中にエンドポイントIPを1つ立てた
 ```
 
 **[話す]** 前回の話が今日の山場に直結する。覚えておいてほしい。
 
 ---
 
+### S03-2 | 前回のゴール
+
+<!-- slide-id: l5p4slide -->
+
+> S番号を振り直さないための仮番号(第2回・第4回と同じ扱い)。時間は導入の6分に含める。
+
+**[図版]** 第4回 S04-2「ゴール」(第4回デッキ g004slide)の図をそのまま再掲。タイトルだけ「前回のゴール」に変える。
+
+**[話す]** 前回はVMの中のアプリから、Memorystore・Cloud SQL・Spanner の3つに接続した。今日はこのアプリをVMから Cloud Run に移す。
+
+---
+
 ### S04 | 今日やること
 
-**[図版]** **新規作成**。移行の前後を左右で比較。
+**[図版]** **新規作成**。上にロードバランサを1つ置き、下の左右に移行前後を並べる。その下に運用作業の比較表、最下段に黄色枠。
 
 ```
-   これまで(第3回・第4回)          今日
-
-   [ロードバランサ]                 [ロードバランサ]  ← 同じものを使う
-        │                                │
-   インスタンスグループ              サーバレスNEG
-        │                                │
-   [VM] docker run                  [Cloud Run]
-    ├ OSのパッチ                     自動
-    ├ Dockerのインストール           不要
-    ├ 自動起動の設定                 不要
-    └ 冗長化は手動                   自動
+                 [ロードバランサ]
+          同じものを使う(ドメイン・証明書もそのまま)
+        ╱(灰・点線)                 ╲(青・太線)
+   VMは消さずに残す                  向き先を切り替える
+ ┌ これまで(第3回・第4回) ┐     ┌ 今日 ──────────────┐
+ │ インスタンスグループ → VM │     │ サーバレスNEG → Cloud Run │
+ │        docker run で起動 │     │      同じアプリのコンテナ │
+ └──────────────┘     └──────────────┘
 ```
 
-**[本文]**
+| 運用で必要な作業 | VM(これまで) | Cloud Run(今日) |
+| --- | --- | --- |
+| OSのパッチ | 自分で当てる | 不要(Google が管理) |
+| Docker のインストール | 自分で入れる | 不要 |
+| 自動起動の設定 | 自分で設定する | 不要 |
+| 台数・冗長化 | 手動で増やす | 自動で増減する |
 
 ```
-◼VMの上で docker run していたものを Cloud Run に移します
-
-  ドメインも証明書もそのまま
-  ロードバランサの向き先だけ差し替える
-
-★ 実際の移行でもこの手順を取ります
-   VMは残しておき、問題があれば戻せるようにする
+※ 問題があれば、ロードバランサの向き先を VM に戻すだけで元に戻せる
 ```
+
+**[話す]** VMの上で docker run していたアプリを Cloud Run に移す。ロードバランサは第3回から使っているものをそのまま使うので、ドメインも証明書も変わらない。変えるのはロードバランサの向き先だけ。VMは消さずに残しておく。実際の移行でもこの手順を取り、問題があれば向き先を戻せるようにしておく。
 
 ---
 
@@ -247,17 +256,22 @@ GKEとCloud Runの位置づけが分かりやすくなる。
 
 ### S07 | GCPのコンテナサービスの選び方
 
-**[図版]** **新規作成**。3つのサービスの位置づけ。
+**[図版]** **新規作成**。左から右へ「手間が少ない → 多い」の軸を引き、4つのカードを並べる。上の帯で2系統に分け、Cloud Run に「今日」の印。各カードの下段に AWS の対応サービス。
 
 ```
-  手間                                          制御の細かさ
-   多 ┃                                              多
-      ┃   [GKE Standard]  ノードも自分で管理
-      ┃        │
-      ┃   [GKE Autopilot] ノード管理はGoogle
-      ┃        │
-      ┃   [Cloud Run]     コンテナを置くだけ  ← 今日
-   少 ┃                                              少
+ 手間が少ない(Google に任せる)                     手間が多い(細かく制御できる)
+ ◀━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━▶
+ [    サーバレス(Cloud Run)    ] [ Kubernetes のマネージド(GKE) ]
+ ┌Cloud Run functions┐┌Cloud Run  今日┐┌GKE Autopilot ┐┌GKE Standard  ┐
+ │関数単位で動かす   ││コンテナを     ││ノード管理は  ││ノード(VM)も  │
+ │中身は Cloud Run と││置くだけで動く ││Google に任せる││自分で管理する│
+ │同じ基盤           ││               ││              ││              │
+ │(旧 Cloud Functions)││               ││              ││              │
+ │───────────││───────────││──────────││──────────│
+ │AWS の Lambda に相当││AWS の ECS+Fargate││AWS の EKS に相当││AWS の EKS に相当│
+ │                   ││に近い / App Runner││              ││              │
+ │                   ││の手軽さも     ││              ││              │
+ └───────────┘└───────────┘└──────────┘└──────────┘
 ```
 
 **[本文]**
@@ -283,35 +297,31 @@ App Runner の手軽さも併せ持つ
 
 ### S08 | AWSとの対応
 
+**[図版]** 1枚にまとめる。左に対応表(Cloud Run 系の行の GCP 側を青で強調)、右に AWS と GCP の違いを2つの箱で対比。
+
 **[本文]**
 
+| AWS | GCP |
+| --- | --- |
+| ECR | Artifact Registry |
+| ECS + Fargate | **Cloud Run** |
+| EKS | GKE |
+| App Runner | **Cloud Run(同じものが担う)** |
+| Lambda | **Cloud Run functions** |
+| AWS Batch | **Cloud Run Jobs** |
+
 ```
-AWS                      GCP
-────────────────────────────────────────────
-ECR                      Artifact Registry
-ECS + Fargate            Cloud Run
-EKS                      GKE
-App Runner               Cloud Run(同じものが担う)
-Lambda                   Cloud Run functions
-AWS Batch                Cloud Run Jobs
-
-★ AWSは用途ごとにサービスが分かれている
-★ GCPは Cloud Run が広くカバーする
-
-   AWSの App Runner は「実績が少ない」ことなどから
-   本番での採用に慎重になるケースがありました
-   Cloud Run はそのあたりの制約がなく、本番でも普通に使われる
+[AWS] 用途ごとにサービスが分かれている
+[GCP] Cloud Run が広くカバーする(表の青い行)
 ```
 
-**[話す]** AWSの App Runner は評価が分かれることがある。
-Cloud Run は App Runner の立ち位置でありながら、
-Cloud Armor も付けられるし LB の後ろにも置ける。そこが違う。
+**[話す]** AWS は用途ごとにサービスが分かれているが、GCP は Cloud Run が広くカバーする。表の青い行がそれ。
 
 ---
 
 ### S09 | Artifact Registry
 
-**[図版]** AWS版 第6回「ECR」のスライドを流用。用語を差し替え。
+**[図版]** 上に一言の説明。中央に ECR と Artifact Registry の比較表(Artifact Registry 側を青)。下に共通する機能と、旧 Container Registry の注意を黄色枠で。
 
 **[本文]**
 
@@ -332,7 +342,7 @@ Cloud Armor も付けられるし LB の後ろにも置ける。そこが違う�
 ◼共通するもの
 脆弱性スキャン / レプリケーション / IAMでのアクセス制御
 
-★ 旧 Container Registry(GCR)は廃止方向
+※ 旧 Container Registry(gcr.io)は非推奨。今は Artifact Registry を使う
    ネットの古い記事は gcr.io を使っているので注意
 ```
 
@@ -341,6 +351,8 @@ Cloud Armor も付けられるし LB の後ろにも置ける。そこが違う�
 ### S10 | Cloud Run とは
 
 <!-- slide-id: g009slide -->
+
+**[図版]** 上に一言の説明。特徴を4枚のカードで横に並べる。下段の左に2つの形態(今日やるサービスを青)、右に制約。
 
 **[本文]**
 
@@ -358,9 +370,9 @@ Cloud Armor も付けられるし LB の後ろにも置ける。そこが違う�
   Cloud Run ジョブ    実行して終わるバッチ処理
 
 ◼制約
-  実行時間の上限(既定5分、最大60分)
+  1リクエストの処理時間に上限(既定5分・最大60分)
   常駐プロセスは置けない
-  ふだんは入らない  ← あとで詳しくやります
+  コンテナにはふだん入らない  ← あとで詳しくやります
 ```
 
 ---
@@ -371,7 +383,7 @@ Cloud Armor も付けられるし LB の後ろにも置ける。そこが違う�
 
 ### S11 | GKE
 
-**[図版]** AWS版 第6回「EKS」のスライドを流用。用語を差し替え。
+**[図版]** 上に一言の説明。中央に Standard と Autopilot の比較表(Autopilot 側を青)。下に AWS の EKS との比較を灰色の箱で。
 
 **[本文]**
 
@@ -399,7 +411,7 @@ GKEは「Standardか Autopilotか」を選ぶ
 
 ### S12 | Cloud Run と GKE をどう使い分けるか
 
-**[図版]** 新規。判断フロー図。
+**[図版]** 左に「まず Cloud Run を検討する」(青)、右に「GKE を選ぶ理由」(灰)を2枚のカードで並べる。下に注意を黄色枠で。
 
 **[本文]**
 
@@ -418,7 +430,7 @@ GKEは「Standardか Autopilotか」を選ぶ
   既にKubernetesの運用ノウハウがある
   常駐プロセスやサイドカーが必要
 
-★ 「Kubernetesを使いたいから」は理由になりにくい
+※ 「Kubernetesを使いたいから」は理由になりにくい
    運用コストに見合う複雑さがあるかで判断する
 ```
 
@@ -429,6 +441,8 @@ GKEは「Standardか Autopilotか」を選ぶ
 ---
 
 ### S13 | 今日はGKEを作りません
+
+**[図版]** 上に GKE を作らない理由を灰色の箱で。中央に「今日は Cloud Run に集中します」を青枠で大きく。下にクイックスタートの案内を黄色枠で。
 
 **[本文]**
 
@@ -441,9 +455,9 @@ GKEは「Standardか Autopilotか」を選ぶ
 
   今日は Cloud Run に集中します
 
-★ 興味がある人は
-   GKE Autopilot のクイックスタートが1時間程度でできます
-   https://cloud.google.com/kubernetes-engine/docs/quickstarts
+※ 興味がある人は
+   GKE のクイックスタートが1時間程度でできます
+   https://cloud.google.com/kubernetes-engine/docs/quickstarts/create-cluster
 ```
 
 ---
@@ -495,25 +509,28 @@ cd "0. before"
 python3 ~/infra-study/gcp/tools/configure.py
 
 第2〜4回の構成を再作成します。
-ネットワーク / VM / DNS / SSL証明書 / Memorystore / Spanner
+ネットワーク / VM / DNS / SSL証明書 / Memorystore / Cloud SQL / Spanner
 LBのフロント側は今回の後半で作ります。
 
 terraform init -lockfile=readonly
 terraform plan, terraform apply
 
+※ Cloud SQL のパスワード(自分の名前)も configure.py が入れます
+
 作成には時間がかかります。待っている間に「コンテナの歴史」へ進みます。
 ```
 
-**[話す]** `0. before` は開始時点の完成コードです。後続ステップはそれぞれのディレクトリに移動し、コピー後に `configure.py` で3項目(project_id・user_name・backendのbucket)を再反映します。各回固有の値(DNSなど)はコピー後に確認・設定します。stateはそのまま使います。
+**[話す]** 第4回では Cloud SQL のパスワードを `TF_VAR_db_password` で毎回入れていましたが、今日は Step が多いので、`configure.py` が `terraform.tfvars` の `db_password` に第4回と同じ `[自分の名前]` を入れます。この値はこのあと Secret Manager に入れて Cloud Run に渡します。
+`0. before` は開始時点の完成コードです。後続ステップはそれぞれのディレクトリに移動し、コピー後に `configure.py` で3項目(project_id・user_name・backendのbucket)と、Cloud SQL のパスワード(user_name と同じ値)を再反映します。各回固有の値(DNSなど)はコピー後に確認・設定します。stateはそのまま使います。
 
 > **注**: 第4回の形式に揃えるため、コピー後の `terraform.tfvars` / `common.tf` の書き換え手順はスライドに載せていない(講師が口頭で説明する)。
-> 第2〜4回の構成の「再作成」にかかる時間(時間配分の表の「約20分」)は、PSC 版の `0. before` では実測していない。
+> **検証済み(2026-12-15、Cloud Shell)**: Cloud SQL を加えた `0. before`(27リソース)の apply は **7分08秒**。Memorystore が6分5秒、Cloud SQL が3分37秒で、並行して作られる。
 
 ---
 
 ### S15 | 今日のゴール
 
-**[図版]** **新規作成**。S04の移行図をベースに、詳細版を描く。
+**[図版]** 左に LB の経路を縦に並べる(ブラウザ → Cloud DNS → グローバル IP → HTTPS プロキシ + SSL 証明書 → URL マップ)。第3回のまま使う3つを灰色の破線で囲み、URL マップを黄色で強調する(向き先を差し替える)。下段に今日つくるもの(バックエンドサービス → サーバレス NEG → Cloud Run)を並べ、青の破線で囲んで「今日つくる」のラベルを付ける。Cloud Run から右の第4回の DB 3つへつなぐ。Spanner は Google API 経由、Cloud SQL と Memorystore は Direct VPC egress 経由。
 
 ```
  [ブラウザ] ── https://<自分の名前>.infra-study-gcp.sumsp.jp
@@ -527,10 +544,11 @@ terraform plan, terraform apply
  [URLマップ] ← ここの向き先を差し替える
      │
  [バックエンドサービス] ── [サーバレスNEG] ── [Cloud Run]
-                                                  │  │
-                                    Google API経由 │  │ Direct VPC egress
-                                                  ▼  ▼
-                                          [Spanner] [Memorystore]
+                                                  │
+                                    Google API経由 │ Direct VPC egress
+                                    ┌─────────┼─────────┐
+                                    ▼          ▼          ▼
+                               [Spanner] [Cloud SQL] [Memorystore]
 ```
 
 **[本文]**
@@ -720,9 +738,11 @@ resource "google_artifact_registry_repository" "app" {
    ECSタスク実行ロール     ─────  不要
    IAMポリシー × 2         ─────  google_spanner_database_iam_member
    ロールアタッチ × 3      ─────  不要
-   Secrets Manager        ─────  (必要なら Secret Manager)
+   Secrets Manager        ─────  google_secret_manager_secret
+   シークレット + バージョン        google_secret_manager_secret_version
+                                    google_secret_manager_secret_iam_member
 
-   10リソース以上                    3リソース
+   10リソース以上                    6リソース(うち3つは Secret Manager)
 ```
 
 **[本文]**
@@ -736,6 +756,7 @@ resource "google_artifact_registry_repository" "app" {
                    ユーザが権限を設定する必要がない
 
 ★ 残るのは「アプリが何をしてよいか」を決めるサービスアカウントだけ
+   DB のパスワードは Secret Manager に置いて、読む権限をこのアカウントに付ける
 ```
 
 **[話す]** AWSの場合、IAMロールの設定だけで1枚使うほど要素が多い。
@@ -768,6 +789,42 @@ resource "google_spanner_database_iam_member" "run" {
 ★ 第4回でVMのサービスアカウントに付けたのと同じ
    アプリの動く場所が変わっただけで、権限の付け方は変わらない
 ```
+
+---
+
+### S24b | Terraform コード(パスワードは Secret Manager へ)
+
+<!-- slide-id: l5sm_slide -->
+
+**[図版]** S24 と同じ形式(コード + ★)。新規ページ。
+
+**[本文]**
+
+```
+resource "google_secret_manager_secret" "db_pass" {
+  secret_id = "${var.user_name}-db-pass"
+  replication { ... asia-northeast1 ... }
+}
+
+resource "google_secret_manager_secret_version" "db_pass" {
+  secret                 = google_secret_manager_secret.db_pass.id
+  secret_data_wo         = var.db_password   ← tfstate に残らない
+  secret_data_wo_version = 1
+}
+
+resource "google_secret_manager_secret_iam_member" "run_db_pass" {
+  secret_id = google_secret_manager_secret.db_pass.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.run.email}"
+}
+
+★ 第1回の宿題2と同じ形です
+★ パスワードを env に直接書くと、tfstate と Cloud Run の設定画面に残ります
+   Cloud Run には「どのシークレットを読むか」だけを渡します
+```
+
+**[話す]** 第4回では、VM の上の `docker run` にパスワードを手で渡していた。Cloud Run では Terraform で環境変数を設定するので、値をそのまま書くと tfstate に残る。そこで Secret Manager に入れて、Cloud Run のサービスアカウントにだけ読む権限を付ける。
+`var.db_password` には `configure.py` が `[自分の名前]` を入れている。Cloud SQL のユーザーも同じ変数から作るので、2つの値は必ず一致する。
 
 ---
 
@@ -810,18 +867,24 @@ resource "google_cloud_run_v2_service" "app" {
 ```
       env { name = "SPANNER_DATABASE" value = "projects/…/databases/…" }
       env { name = "CACHE_HOST"       value = local.cache_host }
+      env { name = "DB_HOST"          value = local.db_host }
+      env { name = "DB_USER"          value = google_sql_user.app.name }
+      env {
+        name = "DB_PASS"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.db_pass.secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
-
-  traffic {
-    type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
-    percent = 100
-  }
+  ...
 }
 
 ★ 第4回でアプリを環境変数化しておいたので、そのまま使えます
-★ DB_HOST は渡していません(Cloud SQL は使いません)
-   アプリの「DB接続(PostgreSQL)」は「未設定」と出ます
+★ DB_PASS だけは値ではなく、シークレットの参照を渡します
 ★ SPANNER_DATABASE は projects/…/databases/… の形のパスです
 ★ min_instance_count = 0 にできるのが Cloud Run の特徴
    ECSサービスの desired_count は台数の指定(0にすると止まる)
@@ -893,11 +956,11 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 
   Hello, Infra Study
   hostname: localhost
-  DB接続(PostgreSQL): 未設定
+  DB接続(PostgreSQL): 失敗   ← 繋がらない
   Cache接続: 失敗            ← 繋がらない
   Spanner接続: 成功          ← 繋がる
 
-★ Spanner には繋がるのに、Memorystore には繋がらない
+★ Spanner には繋がるのに、Cloud SQL と Memorystore には繋がらない
 
 なぜだと思いますか？
 ```
@@ -907,14 +970,16 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 >
 > **PSC 版でも検証済み(2026-11-17、Cloud Shell)**: 同じ出力になった(デプロイ 41秒)。
 > ただし、アプリを第4回の最初の版(待ち時間の上限なし)で動かしたときは、`Cache接続: 失敗` が接続のタイムアウトを待つため、**返ってくるまで約30秒**かかった。
-> 2026-11-19 にアプリを直し、接続の確認を5秒で打ち切るようにした(第4回と同じコード)ので、返ってくるまでは約5秒になるはず。
-> **Cloud Run での再計測はまだ**(上の表示も、新しいアプリでの実測ではなく、コードからの想定)。
+> 2026-11-19 にアプリを直し、接続の確認を5秒で打ち切るようにした(第4回と同じコード)。
+>
+> **Cloud SQL を加えた版で検証済み(2026-12-15、Cloud Shell)**: 上の出力(DB・Cache 失敗、Spanner 成功)を確認。
+> Step2 の apply は7リソース(Secret Manager の3つを含む)で約1分。DB と Cache の確認が順に5秒ずつ待つので、**返ってくるまで約11秒**かかる。
 
 **[話す]** ここで受講者に聞く。第4回をやっていれば答えが出るはず。
 
 ---
 
-### S29 | なぜ Memorystore に繋がらないのか ★
+### S29 | なぜ VPC 内の DB に繋がらないのか ★
 
 **[図版]** **新規作成**。この回の最重要図その2。
 第4回 S17 の「4種類の接続方式」の図を再掲し、Cloud Run を左側に置く。
@@ -925,9 +990,9 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
         │                  └────────────┘
         │
         │  ✕            ┌─ 自分のVPC ──────┐  ┌─ Google のVPC ─┐
-        └───────────▶│  エンドポイント      │─▶│ [Memorystore]   │
-                          │  172.16.10.x      │PSC└──────────────┘
-                          └────────────┘
+        └───────────▶│  エンドポイント      │─▶│ [Cloud SQL]     │
+                          │  172.16.10.x      │PSC│ [Memorystore]   │
+                          └────────────┘  └──────────────┘
 ```
 
 **[本文]**
@@ -937,8 +1002,8 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 
 第4回でやった「4種類の接続方式」を思い出す
 
-  Spanner      Google API 経由  → VPCの外からでも届く
-  Memorystore  PSC              → VPCの中のIPなので、VPCの中にいないと届かない
+  Spanner                  Google API 経由  → VPCの外からでも届く
+  Cloud SQL / Memorystore  PSC              → VPCの中のIPなので、VPCの中にいないと届かない
 
 ◼Cloud Run はVPCの中にいない
 だから VPC の中にあるエンドポイントIP(172.16.10.x)に届かない
@@ -956,12 +1021,12 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 ```
 ◼第4回のVMは private サブネットの中にいた
 
-  [VM] ─ エンドポイント ─ PSC ─ [Memorystore]
+  [VM] ─ エンドポイント ─ PSC ─ [Cloud SQL / Memorystore]
                                       ○ 繋がる
 
 ◼Cloud Run はVPCの外
 
-  [Cloud Run] ──✕── エンドポイント ─ PSC ─ [Memorystore]
+  [Cloud Run] ──✕── エンドポイント ─ PSC ─ [Cloud SQL / Memorystore]
 
 ★ 「VMからは繋がったのにCloud Runからは繋がらない」
    移行のときによく踏む
@@ -985,7 +1050,7 @@ Spanner に繋がった
 
 ◼まだできていないこと
 
-Memorystore に繋がらない       ← 次のStep
+Cloud SQL と Memorystore に繋がらない  ← 次のStep
 カスタムドメインで見られない    ← その次のStep
 ```
 
@@ -1009,7 +1074,7 @@ Cloud Run のインスタンスが VPC 内にIPを持つ様子。
        │ VPC内のIP(private サブネットから払い出される)
        ▼
   ┌─ 自分のVPC ──┐
-  │  private subnet │──PSC エンドポイント──▶ [Memorystore]
+  │  private subnet │──PSC エンドポイント──▶ [Cloud SQL / Memorystore]
   └──────────┘
 
 ◼2つのやり方がある
@@ -1086,7 +1151,7 @@ resource "google_cloud_run_v2_service" "app" {
 
   Hello, Infra Study
   hostname: localhost
-  DB接続(PostgreSQL): 未設定
+  DB接続(PostgreSQL): 成功   ← 繋がった
   Cache接続: 成功            ← 繋がった
   Spanner接続: 成功
 
@@ -1101,6 +1166,9 @@ resource "google_cloud_run_v2_service" "app" {
 >
 > **PSC 版でも検証済み(2026-11-17、Cloud Shell)**: apply は **21秒**。
 > 10秒後のアクセスで `Cache接続: 成功`、応答は 0.1〜0.3秒。
+>
+> **Cloud SQL を加えた版で検証済み(2026-12-15、Cloud Shell)**: apply は **43秒**。
+> 10秒後のアクセスで3行とも `成功`(Secret Manager 経由のパスワードで Cloud SQL に繋がった)。応答は 0.6〜0.8秒。
 
 ---
 
@@ -1349,7 +1417,7 @@ resource "google_compute_global_forwarding_rule" "https" {
 
   Hello, Infra Study
   hostname: localhost
-  DB接続(PostgreSQL): 未設定
+  DB接続(PostgreSQL): 成功
   Cache接続: 成功
   Spanner接続: 成功
 
@@ -1407,7 +1475,7 @@ resource "google_compute_global_forwarding_rule" "https" {
    クラスターは要らない。アクセスが無い間は 0 台にできる
 
 2  Cloud Run は VPC の外にいる
-   VPC 内の Memorystore へは Direct VPC egress で繋ぐ
+   VPC 内の Cloud SQL・Memorystore へは Direct VPC egress で繋ぐ
 
 3  ロードバランサは、サーバレスNEGで繋ぐ
    ヘルスチェックも Firewall Rule も要らない。向き先を戻せばロールバックできる
@@ -1628,7 +1696,7 @@ Cloud Run のインスタンス自動スケーリング
    サブネットとVPCの削除でエラーになりますが、そのままでOK
    Direct VPC egress のIP解放に1〜2時間かかるため、講師が翌日に削除します
 
-※ この回は課金が大きいです(Spanner / Memorystore / VM / LB / 外部IP)
+※ この回は課金が大きいです(Spanner / Cloud SQL / Memorystore / VM / LB / 外部IP)
 
 ※ 全員で1つのプロジェクトを共有しています
    消し忘れはQuotaを圧迫して、他の人のapplyを止めます
@@ -1671,10 +1739,10 @@ Direct VPC egress が確保したIPが解放されるまで、サブネットを
 
 | Step | ディレクトリ | 作るもの | 確認すること |
 |---|---|---|---|
-| 0 | `0. before/` | 第2〜4回の全リソース(24個) | 20分かかる |
+| 0 | `0. before/` | 第2〜4回の全リソース(27個) | 約7分かかる |
 | 1 | `1. artifact_registry/` | Artifact Registry リポジトリ | イメージをpushできる |
-| 2 | `2. cloud_run/` | Cloud Run + SA + Spanner IAM | **Spanner OK / Cache失敗** |
-| 3 | `3. vpc_egress/` | Direct VPC egress(1ブロック追加) | **Cache成功** |
+| 2 | `2. cloud_run/` | Cloud Run + SA + Spanner IAM + Secret Manager | **Spanner OK / DB・Cache失敗** |
+| 3 | `3. vpc_egress/` | Direct VPC egress(1ブロック追加) | **DB・Cache成功** |
 | 4 | `4. loadbalancer/` | サーバレスNEG + LBフロント | カスタムドメインでアクセス |
 
 AWS版 第6回との対応:
@@ -1684,8 +1752,8 @@ AWS版 第6回との対応:
 | 0. before | 0. before | **LBのフロント側は含まない**(第5回で作り直すため) |
 | 1. ecr | 1. artifact_registry | ログインが1行になる |
 | 2. iam | (2. cloud_run に統合) | タスク実行ロールが不要 |
-| 3. secret | — | 今回は環境変数のみ。Secret Manager は第1回宿題で既習 |
-| 4. ecs | 2. cloud_run | **10リソース → 3リソース** |
+| 3. secret | (2. cloud_run に統合) | Cloud SQL のパスワードだけを Secret Manager に入れる(第1回宿題2と同じ形) |
+| 4. ecs | 2. cloud_run | **10リソース以上 → 6リソース**(うち3つは Secret Manager) |
 | — | 3. vpc_egress | **新規**。AWSには無い概念 |
 | — | 4. loadbalancer | AWS版はECSサービスがターゲットグループに直接登録できた |
 
@@ -1754,7 +1822,7 @@ The address resource '...' is already being used by
 ```
 # 当日(講義の最後)
 terraform destroy
-  → Cloud Run / Spanner / Memorystore / サービス接続ポリシーなどは消える
+  → Cloud Run / Spanner / Cloud SQL / Memorystore / サービス接続ポリシーなどは消える
   → サブネットとVPCの削除で失敗する
 
 # 翌日(講師。gcp/tools/cleanup-lesson.sh 5 を使う)
@@ -1771,7 +1839,7 @@ terraform destroy
 **課金は当日で止まる**
 
 残るのは VPC とサブネットだけで、どちらも課金されない。
-Cloud Run / Spanner / Memorystore / VM / ロードバランサ / 外部IP は
+Cloud Run / Spanner / Cloud SQL / Memorystore / VM / ロードバランサ / 外部IP は
 1回目の destroy で消えている。
 
 **受講者への案内**
@@ -1788,6 +1856,14 @@ Cloud Run / Spanner / Memorystore / VM / ロードバランサ / 外部IP は
 # 付録B: 制作メモ / 要確認事項
 
 ## 実環境での動作確認: **完了(2026-08-28)**
+
+> **★ 2026-12-15 の注記 ★** Cloud SQL(PostgreSQL)と Secret Manager を加えた版を、Cloud Shell で Step0〜3 まで通しで実行した。
+> - `0. before`: 27リソース、7分08秒
+> - Step1: 25秒。ビルドと push: 76秒
+> - Step2: 7リソース、約1分。`DB接続: 失敗 / Cache接続: 失敗 / Spanner接続: 成功`(応答 約11秒)
+> - Step3: 43秒。3行とも `成功`(応答 0.6〜0.8秒)
+> - Step4: plan のみ(LB の5リソースの追加だけで、Cloud SQL・Secret Manager に差分がないことを確認)。LB の部分は今回の変更で変わっていない
+> - Cloud Shell から googleapis への接続が IPv6 で失敗することが2回あった(`connect: cannot assign requested address`)。もう一度 apply すれば通る。講義中に出たら、同じコマンドを再実行させる
 
 > **★ 2026-11-17 の注記 ★** 以下は、第4回が限定公開サービスアクセス + Memorystore for Redis だったころの記録。
 > 第4回を PSC + Memorystore for Valkey に変えたあと、この回の `before.tf` と `cloud_run.tf` も差し替えた。
@@ -1894,9 +1970,14 @@ roles/run.admin        run.services.setIamPolicy
 
 ## 設計書からの変更点
 
-- 設計書のアジェンダにある「サービスアカウントと Secret Manager」のうち
-  Secret Manager は扱っていない。第1回の宿題2で既習であり、
-  今回は環境変数で足りるため。必要なら宿題に回せる
+- 設計書のアジェンダにある「サービスアカウントと Secret Manager」は、
+  Cloud SQL のパスワードを Cloud Run に渡すところで扱う(S24b。2026-12-15 に追加)。
+  書き方は第1回の宿題2(`secret_data_wo` + ephemeral な変数)と同じ
+- Cloud SQL のパスワードは、第4回のように `TF_VAR_db_password` で毎回入れるのではなく、
+  `configure.py` が `terraform.tfvars` の `db_password` に user_name と同じ値を入れる(2026-12-15)。
+  第5回は Step が5つあり、毎回 read / export / unset を打つのが手間なため。
+  パスワードは受講者の名前で、もともと秘密の値ではない。tfvars は Cloud Shell の作業ディレクトリにだけ置かれ、Git には入らない
+  (ephemeral な変数でも tfvars から渡せることは terraform 1.17.2 で確認済み)
 - 「LBのバックエンドに繋ぐ」を単なる追加ではなく
   **VMからの移行**として構成した。第3回・第4回の資産が
   そのまま活きる形になり、実務の手順とも一致する

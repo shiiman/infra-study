@@ -31,6 +31,48 @@ resource "google_spanner_database_iam_member" "run" {
 }
 
 /**
+ * Cloud SQL のパスワードを Secret Manager に入れる
+ *
+ * ★ 環境変数に直接書かない ★
+ * Cloud Run の env に value = var.db_password と書くと、
+ * パスワードが tfstate と Cloud Run の設定画面に平文で残る。
+ *
+ * そこで、第1回の宿題2と同じ形でシークレットに入れて、
+ * Cloud Run には「どのシークレットを読むか」だけを渡す。
+ *   値は secret_data_wo(write-only)に渡すので tfstate に残らない
+ *   読めるのは、権限を付けた Cloud Run のサービスアカウントだけ
+ *
+ * var.db_password は before.tf(第4回の Cloud SQL)で宣言している。
+ * 値は configure.py が terraform.tfvars に入れる(user_name と同じ値)。
+ *
+ * https://cloud.google.com/run/docs/configuring/services/secrets
+ */
+resource "google_secret_manager_secret" "db_pass" {
+  secret_id = "${var.user_name}-db-pass"
+
+  replication {
+    user_managed {
+      replicas {
+        location = "asia-northeast1"
+      }
+    }
+  }
+}
+
+resource "google_secret_manager_secret_version" "db_pass" {
+  secret                 = google_secret_manager_secret.db_pass.id
+  secret_data_wo         = var.db_password
+  secret_data_wo_version = 1
+}
+
+// このシークレットだけを、Cloud Run のサービスアカウントに読ませる
+resource "google_secret_manager_secret_iam_member" "run_db_pass" {
+  secret_id = google_secret_manager_secret.db_pass.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.run.email}"
+}
+
+/**
  * Cloud Run サービス
  *
  * ★ AWSのECS+Fargateとの比較 ★
@@ -43,8 +85,9 @@ resource "google_spanner_database_iam_member" "run" {
  *   タスクロール                  サービスアカウント
  *   タスク実行ロール              不要
  *   ターゲットグループへの登録     サーバレスNEG(Step4)
+ *   Secrets Manager               Secret Manager(読む権限はシークレット単位)
  *
- *   10リソース → 3リソース
+ *   10リソース以上 → 6リソース(うち3つは Secret Manager)
  *
  * https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloud_run_v2_service
  */
@@ -95,6 +138,25 @@ resource "google_cloud_run_v2_service" "app" {
         name  = "CACHE_HOST"
         value = local.cache_host
       }
+      env {
+        name  = "DB_HOST"
+        value = local.db_host
+      }
+      env {
+        name  = "DB_USER"
+        value = google_sql_user.app.name
+      }
+      // パスワードは値ではなく、シークレットの参照を渡す
+      // 起動するときに Cloud Run がシークレットを読んで環境変数に入れる
+      env {
+        name = "DB_PASS"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.db_pass.secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
 
@@ -102,6 +164,12 @@ resource "google_cloud_run_v2_service" "app" {
     type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
     percent = 100
   }
+
+  // シークレットの値と読む権限ができてから作る(無いと起動に失敗する)
+  depends_on = [
+    google_secret_manager_secret_version.db_pass,
+    google_secret_manager_secret_iam_member.run_db_pass,
+  ]
 }
 
 /**

@@ -2059,7 +2059,7 @@ Spanner接続: 成功
 ```
 
 - `DB_KIND` は廃止した(切り替えではないので不要)。第4回の6か所のアプリ(`1. web`〜`4. spanner`・`syukudai1`・`syukudai2`)の `main.go` は同じ内容。第5回のコードも同じ内容に揃えた(2026-11-19。`DB_KIND` を渡す設定も削除)
-- `DB_HOST`・`CACHE_HOST`・`SPANNER_DATABASE` が空のものは、確かめずに「未設定」と出る(失敗とは分ける)。第5回の Cloud Run は Cloud SQL を使わないので、`DB接続(PostgreSQL): 未設定` と出る
+- `DB_HOST`・`CACHE_HOST`・`SPANNER_DATABASE` が空のものは、確かめずに「未設定」と出る(失敗とは分ける)。第5回の Cloud Run も Cloud SQL に繋ぐ(2026-12-15 に変更。パスワードは Secret Manager 経由で渡す)ので、Direct VPC egress を足したあとは3行とも「成功」になる
 - 接続の確認は 5 秒で打ち切る。Spanner のドライバは繋がらないとき PingContext の時間切れが効かず、約40秒かかったため、ゴルーチンと `time.After` で待つ時間を切った(エミュレータが落ちていても応答は約5秒)
 - `setup_local.sh` は app に `SPANNER_EMULATOR_HOST=spanner:9010` と `SPANNER_DATABASE`(エミュレータの `test-db`)を渡す。Step1 の時点から「Spanner接続: 成功」と出る
 - Step2(Memorystore)・Step3(Cloud SQL)の docker run でも、この2つを渡し続ける。Step4 で `SPANNER_EMULATOR_HOST` を外し、`SPANNER_DATABASE` を本物の名前にする

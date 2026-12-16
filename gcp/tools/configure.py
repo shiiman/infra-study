@@ -38,6 +38,15 @@ def render(common, tfvars, profile):
     return common, tfvars
 
 
+def fill_db_password(tfvars, user_name):
+    # Cloud SQL を使う回だけ tfvars に db_password の行がある。パスワードは第4回と同じく自分の名前。
+    # 行が無い回では何もしない(第4回は TF_VAR_db_password を自分で入れる手順を学ぶため、ここでは扱わない)。
+    pattern = r'(?m)^\s*db_password\s*='
+    if not re.search(pattern, tfvars):
+        return tfvars, False
+    return assignment(tfvars, 'db_password', user_name), True
+
+
 def write_private(path, text):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, name = tempfile.mkstemp(dir=path.parent, prefix='.' + path.name)
@@ -78,7 +87,9 @@ def main():
         if not isinstance(profile.get(key), str) or not re.fullmatch(pattern, profile[key]):
             raise ValueError(f'{key} の形式が不正です。--edit で再設定してください。')
     # 両方のファイルを検査してから書き込む。構文の不一致時には変更しない。
-    updated = render(*original, profile)
+    common, tfvars = render(*original, profile)
+    tfvars, has_db_password = fill_db_password(tfvars, profile['user_name'])
+    updated = (common, tfvars)
     write_private(config, json.dumps({k: profile[k] for k in FIELDS}, ensure_ascii=False, indent=2) + '\n')
     for path, old, new in zip(files, original, updated):
         if old != new:
@@ -86,6 +97,8 @@ def main():
     print(f"反映先: {work}")
     for key in FIELDS:
         print(f"  {key} = {profile[key]}")
+    if has_db_password:
+        print("  db_password = (user_name と同じ値。Cloud SQL のパスワード)")
     print(f'次回も使う設定: {config}（変更する場合は --edit）')
     print('prefix・その他の変数・stateは変更していません。各回固有の値を確認し、terraform planで差分を確認してください。')
 
