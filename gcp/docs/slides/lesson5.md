@@ -19,14 +19,14 @@
 | GKE(概説) | 10分 | S11〜S13 |
 | 準備 + Artifact Registry(Step1) | 20分 | S14〜S20 |
 | 休憩 | 5分 | S21 |
-| Cloud Run(Step2) | 25分 | S22〜S31 |
+| Cloud Run(Step2) | 25分 | S23〜S31 |
 | Direct VPC egress(Step3) | 15分 | S32〜S36 |
 | ロードバランサの切り替え(Step4) | 14分 | S37〜S42 |
 | まとめ・宿題 | 10分 | S43〜S51 |
 
 > **待ち時間**
 > - S14b `0. before` の apply: 約7分(27リソース。実測7分08秒。Memorystore 6分・Cloud SQL 3分半が並行で作られる。証明書の発行は apply 後も続く)
-> - S19 イメージのビルドとpush: 約2分(Cloud Shellでビルドする。実測112秒+push 4秒)
+> - S18 イメージのビルドとpush: 約2分(Cloud Shellでビルドする。実測112秒+push 4秒)
 > - S41 ロードバランサの伝播: **約7分30秒**(実測)
 >
 > **S41の伝播待ちが最後に来るのが痛い。**
@@ -39,7 +39,7 @@
 > 押した場合の削り所: S05〜S07(コンテナの歴史)は口頭のみで圧縮できる。
 > S11〜S13(GKE)も概説なので短縮可。
 >
-> **削ってはいけないのは S22〜S23**(ECSとCloud Runのリソース比較)と
+> **削ってはいけないのは S23**(ECSとCloud Runのリソース比較)と
 > **S32〜S34**(Direct VPC egress)。この回の核心。
 
 ## 事前準備(講師)
@@ -605,7 +605,8 @@ resource "google_artifact_registry_repository" "app" {
   terraform output repository_url
   → asia-northeast1-docker.pkg.dev/[プロジェクトID]/[自分の名前]-repo
 
-  gcloud artifacts repositories list --location=asia-northeast1
+  gcloud artifacts repositories list --location=asia-northeast1 \
+    --filter="name:[自分の名前]-repo"
 ```
 
 ---
@@ -614,34 +615,20 @@ resource "google_artifact_registry_repository" "app" {
 
 <!-- slide-id: g017slide -->
 
-**[図版]** AWS版 第6回「ECR」のビルド&プッシュのコマンドスライドを流用。
-コマンドを差し替え。**AWSの認証コマンドが1行になることを強調する**。
+**[図版]** 1ページに収めた(2026-12-16 に (1/2)・(2/2) の2ページを統合)。見出しとコマンドの枠だけで構成する。
 
 **[本文]**
 
 ```
 ◼Cloud Shell でビルドします
-
-  VMに入る必要はありません
-  Cloud Shell に docker が入っています
-
   cd ~/infra-study/gcp/lesson5/"1. artifact_registry"/web_app
 
 ◼Artifact Registry にログイン
   gcloud auth configure-docker asia-northeast1-docker.pkg.dev
 
-★ AWS(ECR)の場合
-   AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query 'Account' --output text)
-   aws ecr get-login-password --region $REGION | \
-     docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr...
-
-   GCPは1行。ログイン中の権限がそのまま使われる
-
 ◼ビルドして push
   REPO=$(terraform \
-    -chdir="$HOME/works/lesson5/1. artifact_registry" \
-    output -raw repository_url)
-
+    -chdir="$HOME/works/lesson5/1. artifact_registry" output -raw repository_url)
   docker build --pull --no-cache -t $REPO/app .
   docker push $REPO/app
 
@@ -652,48 +639,19 @@ resource "google_artifact_registry_repository" "app" {
 **[話す]** 第3回・第4回では VM に入ってビルドしていた。
 今回は Cloud Shell でビルドして push するだけ。VM に入る必要がない。
 これも「VMを使わなくなる」流れの一部。
+ビルドと push で2分ほどかかる(Spanner のクライアントライブラリが大きいため)。待っている間に Cloud Run の説明に進む。
+実務ではビルドを CI/CD に任せる(第7回で Cloud Build を使う)。
 
----
-
-### S19 | ビルドには時間がかかります
-
-**[本文]**
-
-```
-★ ビルドとpushで数分かかります
-
-  Spanner のクライアントライブラリが大きいためです
-  (第4回で e2-micro ではビルドできなかったのと同じ理由)
-
-◼待っている間に
-  Cloud Run の説明に進みます(「Cloud Run の構成」へ)
-
-★ 実務ではビルドをCI/CDに任せます
-   第7回(CI/CD)で Cloud Build を使って自動化します
-```
-
+> S19「ビルドには時間がかかります」は 2026-12-16 にデッキから削除した。待ち時間の説明は S18 で口頭で行う。
+>
 > **検証済み(2026-11-17)**: Cloud Shell でのビルドは **112秒**、push は4秒だった(キャッシュなし)。
 > ローカルのdockerでは60秒、第4回の VM(e2-medium)では5分16秒。
 > 開催前に Cloud Shell で実測して差し替えること。
 
 ---
 
-### S20 | Artifact Registry 完了
-
-**[図版]** AWS版 第6回「ECR」の完了スクリーンショットの構図を流用。
-**新規スクリーンショット**。
-
----
-
-### S21 | 休憩
-
-**[本文]**
-
-```
-5分休憩
-
-後半は Cloud Run です
-```
+> S20「Artifact Registry 完了」と S21「休憩」は 2026-12-16 にデッキから削除した。
+> 休憩を入れる場合は口頭で案内する。
 
 ---
 
@@ -701,32 +659,10 @@ resource "google_artifact_registry_repository" "app" {
 
 ---
 
-### S22 | ECS + Fargate の構成
-
-**[図版]** AWS版 第6回「ECS」の構成図をそのまま流用。**比較のために残す**。
-
-**[本文]**
-
-```
-◼AWSで作るもの
-
-  ECSクラスター
-  ECSタスク定義       CPU / メモリ / コンテナ定義 / 環境変数 / シークレット
-  ECSサービス         何台動かすか / LBへの登録 / ネットワーク設定
-  ECSタスクロール      コンテナが他サービスを使う権限
-  ECSタスク実行ロール  ECRからイメージを取る / ログを出す権限
-  IAMポリシー × 2
-  ロールへのアタッチ × 3
-  Secrets Manager シークレット + バージョン
-
-  → 10リソース以上
-```
-
----
-
 ### S23 | Cloud Run の構成 ★
 
-**[図版]** **新規作成**。この回の最重要図その1。AWS版との左右比較。
+**[図版]** **新規作成**。この回の最重要図その1。AWSとの左右比較。
+2026-12-16 に S22「ECS + Fargate の構成」をデッキから削除し、この1枚にまとめた(AWS は比較として出すだけでよいため)。
 
 ```
    AWS (ECS + Fargate)              GCP (Cloud Run)
@@ -741,8 +677,9 @@ resource "google_artifact_registry_repository" "app" {
    Secrets Manager        ─────  google_secret_manager_secret
    シークレット + バージョン        google_secret_manager_secret_version
                                     google_secret_manager_secret_iam_member
+                                    google_cloud_run_v2_service_iam_member(公開設定)
 
-   10リソース以上                    6リソース(うち3つは Secret Manager)
+   10リソース以上                    7リソース(公開設定の IAM を含む。うち3つは Secret Manager)
 ```
 
 **[本文]**
@@ -751,7 +688,7 @@ resource "google_artifact_registry_repository" "app" {
 ◼なぜこんなに減るのか
 
   クラスター       Cloud Runには「どこで動かすか」の概念がない
-  タスク定義/サービス  1つのリソースにまとまっている
+  タスク定義/サービス  1つのリソースにまとまっている(CPU・メモリ・環境変数・台数)
   タスク実行ロール  イメージの取得とログ出力は Cloud Run 自身が行う
                    ユーザが権限を設定する必要がない
 
@@ -936,7 +873,8 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
   terraform output cloud_run_url
   → https://[自分の名前]-app-xxxxx.asia-northeast1.run.app
 
-  gcloud run services list --region=asia-northeast1
+  gcloud run services list --region=asia-northeast1 \
+    --filter="metadata.name:[自分の名前]-app"
 ```
 
 ---
@@ -945,24 +883,27 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 
 <!-- slide-id: g027slide -->
 
-**[図版]** ブラウザの表示。**開催前に実物のスクリーンショットを撮ること**。
+**[図版]**(2026-12-16 作り直し。S41 と同じ型)ターミナル風の枠
+(見出しの帯に curl コマンド、本文にアプリの表示。「失敗」は赤の太字、「成功」は緑の太字)。
+右に赤のカード(繋がらない)と緑のカード(繋がる)。下に黄色の ※ 枠。
 
 **[本文]**
 
 ```
-◼Cloud Run のURLにアクセス
+◼Cloud Run の URL にアクセス
 
-  curl https://[自分の名前]-app-xxxxx.asia-northeast1.run.app
+ ┌───────────────────────────────────────────────────────────┐   ┌─────────────────────────┐
+ │ curl https://[自分の名前]-app-xxxxx.asia-northeast1.run.app │   │ 繋がらない              │
+ ├───────────────────────────────────────────────────────────┤   │ Cloud SQL・Memorystore  │
+ │  Hello, Infra Study                                       │   └─────────────────────────┘
+ │  hostname: localhost                                      │   ┌─────────────────────────┐
+ │  DB接続(PostgreSQL): 失敗                                 │   │ 繋がる                  │
+ │  Cache接続: 失敗                                          │   │ Spanner                 │
+ │  Spanner接続: 成功                                        │   └─────────────────────────┘
+ └───────────────────────────────────────────────────────────┘
 
-  Hello, Infra Study
-  hostname: localhost
-  DB接続(PostgreSQL): 失敗   ← 繋がらない
-  Cache接続: 失敗            ← 繋がらない
-  Spanner接続: 成功          ← 繋がる
-
-★ Spanner には繋がるのに、Cloud SQL と Memorystore には繋がらない
-
-なぜだと思いますか？
+※ Spanner には繋がるのに、Cloud SQL と Memorystore には繋がらない
+   なぜだと思いますか？
 ```
 
 > **検証済み(2026-08-28)**: 実環境で上記の出力を確認。
@@ -981,34 +922,24 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 
 ### S29 | なぜ VPC 内の DB に繋がらないのか ★
 
-**[図版]** **新規作成**。この回の最重要図その2。
-第4回 S17 の「4種類の接続方式」の図を再掲し、Cloud Run を左側に置く。
-
-```
-                          ┌─ Google API ─┐
-   [Cloud Run] ──────────▶│  [Spanner]    │  ○ 繋がる
-        │                  └────────────┘
-        │
-        │  ✕            ┌─ 自分のVPC ──────┐  ┌─ Google のVPC ─┐
-        └───────────▶│  エンドポイント      │─▶│ [Cloud SQL]     │
-                          │  172.16.10.x      │PSC│ [Memorystore]   │
-                          └────────────┘  └──────────────┘
-```
+**[図版]** この回の最重要図その2(2026-12-16 作り直し)。
+左に Cloud Run(VPC の外)。上は Google API 経由で Spanner に届く。
+下は自分の VPC の中のエンドポイントに点線+✕で届かない。エンドポイントの先は PSC で「Google が管理する VPC」の Cloud SQL / Memorystore。
 
 **[本文]**
 
 ```
-◼Cloud Run は VPC の外で動いている
+                          ┌─ Google API ─┐
+   [Cloud Run] ──────────▶│  [Spanner]    │  ○ 繋がる
+   VPC の外で動いている     └────────────┘
+        ┊
+        ┊ ✕            ┌─ 自分の VPC ──────┐     ┌─ Google が管理する VPC ─┐
+        └┄┄┄┄┄┄┄┄▶│  エンドポイント      │─PSC─▶│ [Cloud SQL]             │
+                          │  172.16.10.x      │     │ [Memorystore]           │
+                          │ Cloud Run はここにいない │     └──────────────────┘
+                          └────────────┘
 
-第4回でやった「4種類の接続方式」を思い出す
-
-  Spanner                  Google API 経由  → VPCの外からでも届く
-  Cloud SQL / Memorystore  PSC              → VPCの中のIPなので、VPCの中にいないと届かない
-
-◼Cloud Run はVPCの中にいない
-だから VPC の中にあるエンドポイントIP(172.16.10.x)に届かない
-
-★ 第4回で「接続方式が4種類ある」と言った理由がこれ
+※ 第4回で「接続方式が4種類ある」と言った理由がこれ
    どこからアクセスするかで、必要な準備が変わる
 ```
 
@@ -1016,19 +947,24 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 
 ### S30 | VMのときはなぜ繋がっていたのか
 
+**[図版]** 2段の比較図(2026-12-16 作り直し)。PSC から先は上下で同じ。
+
 **[本文]**
 
 ```
-◼第4回のVMは private サブネットの中にいた
+◼第4回: VM は VPC の中にいた
 
-  [VM] ─ エンドポイント ─ PSC ─ [Cloud SQL / Memorystore]
-                                      ○ 繋がる
+  ┌─ 自分の VPC(private サブネット) ─────┐
+  │ [VM] ──▶ [エンドポイント 172.16.10.x] │─PSC─▶ [Cloud SQL / Memorystore]   ○ 繋がる
+  └───────────────────────────┘
 
-◼Cloud Run はVPCの外
+◼Cloud Run: VPC の外で動いている
 
-  [Cloud Run] ──✕── エンドポイント ─ PSC ─ [Cloud SQL / Memorystore]
+                ┌─ 自分の VPC ───────────┐
+  [Cloud Run] ┄✕┄▶ [エンドポイント 172.16.10.x] │─PSC─▶ [Cloud SQL / Memorystore]   ✕ 繋がらない
+                └─────────────────┘
 
-★ 「VMからは繋がったのにCloud Runからは繋がらない」
+※ 「VMからは繋がったのに Cloud Run からは繋がらない」
    移行のときによく踏む
 ```
 
@@ -1036,22 +972,23 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 
 ### S31 | Cloud Run 到達点(途中)
 
-**[図版]** S15のゴール図を再掲し、Spannerへの線だけチェックを付ける。
+**[図版]** 2枚のカード(2026-12-16 作り直し)。上(緑)にできたこと、下(ピンク)にできていないことと、どの Step で解決するか。
 
 **[本文]**
 
 ```
-◼ここまでできたこと
-
-イメージを Artifact Registry に push した
-Cloud Run でコンテナが動いた
-HTTPSのURLが自動で付いた
-Spanner に繋がった
-
-◼まだできていないこと
-
-Cloud SQL と Memorystore に繋がらない  ← 次のStep
-カスタムドメインで見られない    ← その次のStep
+┌──────────────────────────────┐
+│ ✓ ここまでできたこと                                    │
+│ ・イメージを Artifact Registry に push した              │
+│ ・Cloud Run でコンテナが動いた                           │
+│ ・HTTPS の URL が自動で付いた                            │
+│ ・Spanner に繋がった                                     │
+└──────────────────────────────┘
+┌──────────────────────────────┐
+│ ✕ まだできていないこと                                  │
+│ ・Cloud SQL と Memorystore に繋がらない  → Step3 で繋ぐ  │
+│ ・カスタムドメインで見られない  → Step4 で切り替える     │
+└──────────────────────────────┘
 ```
 
 ---
@@ -1062,33 +999,26 @@ Cloud SQL と Memorystore に繋がらない  ← 次のStep
 
 ### S32 | Cloud Run を VPC に繋ぐ ★
 
-**[図版]** **新規作成**。この回の最重要図その3。
-Cloud Run のインスタンスが VPC 内にIPを持つ様子。
+**[図版]** この回の最重要図その3(2026-12-16 作り直し)。
+上は Cloud Run のインスタンスが private サブネットからIPをもらい、PSC 経由で Cloud SQL / Memorystore に届く図。
+下は2つのやり方の左右比較。Direct VPC egress 側に「今日はこちら」のバッジ。
 
 **[本文]**
 
 ```
-◼Cloud Run のインスタンスにVPC内のIPを持たせる
-
   [Cloud Run インスタンス]
-       │ VPC内のIP(private サブネットから払い出される)
-       ▼
-  ┌─ 自分のVPC ──┐
-  │  private subnet │──PSC エンドポイント──▶ [Cloud SQL / Memorystore]
+       ▼ VPC内のIP(private サブネットから払い出される)
+  ┌─ 自分の VPC ──┐ ─PSC─▶ [Cloud SQL]
+  │ private subnet │ ─────▶ [Memorystore]
   └──────────┘
 
-◼2つのやり方がある
+┌─ サーバレスVPCアクセスコネクタ (旧来) ─┐  ┌─ Direct VPC egress (新しい方) [今日はこちら] ─┐
+│ 専用のVMが立ち、そこを経由する          │  │ Cloud Run のインスタンスが直接VPCにIPを持つ     │
+│ コネクタ自体に課金される                │  │ 追加のVMが要らない                              │
+│ スループットに上限がある                │  │ 速い・安い                                      │
+└────────────────────┘  └────────────────────────┘
 
-  サーバレスVPCアクセスコネクタ(旧来)
-    専用のVMインスタンスが立ち、そこを経由する
-    コネクタ自体に課金される
-    スループットに上限がある
-
-  Direct VPC egress(新しい方)      ← 今日はこちら
-    Cloud Run のインスタンスが直接VPCにIPを持つ
-    追加のVMが要らない。速い。安い
-
-★ ネットの記事はコネクタのものが多いので注意
+※ ネットの記事はコネクタのものが多いので注意
 ```
 
 ---
@@ -1137,27 +1067,32 @@ resource "google_cloud_run_v2_service" "app" {
 
 <!-- slide-id: g033slide -->
 
+**[図版]**(2026-12-16 作り直し。S41 と同じ型)コマンド枠の下に、ターミナル風の枠
+(見出しの帯に curl コマンド、本文にアプリの表示。「成功」は緑の太字)。
+右に緑のカード(繋がった)と青のカード(追加したのは vpc_access ブロックだけ)。
+下に黄色の ※ 枠(「private サブネットの CIDR に余裕が必要」は赤)。
+
 **[本文]**
 
 ```
   terraform init -lockfile=readonly
   terraform plan, terraform apply
 
-★ 追加したのは vpc_access ブロックだけです
-
 ◼もう一度アクセス
 
-  curl https://[自分の名前]-app-xxxxx.asia-northeast1.run.app
+ ┌───────────────────────────────────────────────────────────┐   ┌─────────────────────────────┐
+ │ curl https://[自分の名前]-app-xxxxx.asia-northeast1.run.app │   │ 繋がった                    │
+ ├───────────────────────────────────────────────────────────┤   │ Cloud SQL・Memorystore も成功 │
+ │  Hello, Infra Study                                       │   └─────────────────────────────┘
+ │  hostname: localhost                                      │   ┌─────────────────────────────┐
+ │  DB接続(PostgreSQL): 成功                                 │   │ 追加したのは1か所だけ        │
+ │  Cache接続: 成功                                          │   │ vpc_access ブロック          │
+ │  Spanner接続: 成功                                        │   └─────────────────────────────┘
+ └───────────────────────────────────────────────────────────┘
 
-  Hello, Infra Study
-  hostname: localhost
-  DB接続(PostgreSQL): 成功   ← 繋がった
-  Cache接続: 成功            ← 繋がった
-  Spanner接続: 成功
-
-★ サブネットのIPが1つ消費されます
-   Cloud Runのインスタンスが増えるとその分使われるので、
-   private サブネットのCIDRに余裕が必要
+※ サブネットの IP が1つ消費される
+   Cloud Run のインスタンスが増えると、その分使われる
+   → private サブネットの CIDR に余裕が必要
 ```
 
 > **検証済み(2026-08-28)**: `vpc_access` ブロックを足した apply が **16秒**で完了し、
@@ -1174,23 +1109,30 @@ resource "google_cloud_run_v2_service" "app" {
 
 ### S35 | hostname が localhost になっている
 
+<!-- slide-id: g034slide -->
+
+**[図版]** (2026-12-16 作り直し)2行の比較表。左に「第3回・第4回(VM)」(灰色)と「今回(Cloud Run)」(青)のラベル、
+中央に hostname の値の枠、右に注記。今回の行は赤枠・赤字で強調する。
+下に黄色の ※ 枠(第3回の宿題2との違い)と、青の枠(代わりに instanceId)。
+
 **[本文]**
 
 ```
 ◼気づいた人はいますか
 
-  第3回・第4回     hostname: 52bb27897698   ← コンテナID
-  今回             hostname: localhost
+  [第3回・第4回(VM)]  [hostname: 52bb27897698]  ← コンテナID
+  [今回(Cloud Run)]   [hostname: localhost]     ← どのインスタンスでも同じ
 
 ◼Cloud Run のコンテナは hostname が localhost になる
-
   「どのインスタンスが応答したか」がアプリからは分からない
 
-★ 第3回の宿題2では hostname で振り分けを確認しました
-   Cloud Run では同じことができません
-
-★ 代わりに Cloud Logging に instanceId が記録されます
-   → 次のスライド
+┌───────────────────────────────────────────┐
+│※ 第3回の宿題2では hostname で振り分けを確認した │
+│   Cloud Run では同じことができない              │
+└───────────────────────────────────────────┘
+┌───────────────────────────────────────────┐
+│→ 代わりに Cloud Logging に instanceId が記録される│
+└───────────────────────────────────────────┘
 ```
 
 > **検証済み(2026-08-28)**: 実環境で `hostname: localhost` を確認。
@@ -1204,35 +1146,38 @@ resource "google_cloud_run_v2_service" "app" {
 
 <!-- slide-id: g035slide -->
 
-**[図版]** AWS版 第6回「ECS Execによるアクセス確認」のスライドを流用し、AWS と Cloud Run を並べる。
-Cloud Run にも SSH 機能(Preview)はあるが、ふだんは使わない、と添える。
+**[図版]** (2026-12-16 作り直し)上段: AWS の ECS Exec(灰色のカード、コマンド枠付き)と
+Cloud Run(青のカード: ふだんは入らない)を左右に並べる。
+中段: 「外から観測する」として、ログ(コマンド枠)とメトリクスのカードを左右に並べる。
+下に黄色の ※ 枠(ログに出す・ローカルでデバッグ)。
 
 **[本文]**
 
 ```
-◼AWSの ECS Exec ではコンテナに入れる
-
-  aws ecs execute-command --cluster xxx --task xxx \
-    --container app --interactive --command "/bin/sh"
-
-  ps aux / env が打てる
-
-◼Cloud Run は、ふだんはコンテナに入りません
-  SSH 機能(Preview)はあるが、IAP と専用ロールの設定が要る
-  インスタンスは使い捨て。いつ消えてもよいものとして扱う
+┌ AWS の ECS Exec: コンテナに入れる ─┐ ┌ Cloud Run: ふだんはコンテナに入らない ┐
+│ aws ecs execute-command \          │ │ ・SSH 機能(Preview)はあるが、        │
+│   --cluster xxx --task xxx \       │ │   IAP と専用ロールの設定が要る       │
+│   --container app --interactive \  │ │ ・インスタンスは使い捨て             │
+│   --command "/bin/sh"              │ │   いつ消えてもよいものとして扱う     │
+│ ps aux / env が打てる              │ │                                      │
+└────────────────────────────────────┘ └──────────────────────────────────────┘
 
 ◼代わりに「外から観測する」
-  ログ      gcloud run services logs read [サービス名] --region=...
-  メトリクス コンソール → Cloud Run → 指標
-             リクエスト数 / レイテンシ / インスタンス数 /
-             CPU / メモリ / コールドスタート
 
-★ 「入れないなら、必要な情報はログに出す」
-   これはコンテナ運用の基本でもあります
+┌ ログ ──────────────────────────────┐ ┌ メトリクス: コンソール → Cloud Run → 指標 ┐
+│ gcloud run services logs read \    │ │ リクエスト数 / レイテンシ / インスタンス数 │
+│   [自分の名前]-app \               │ │ CPU / メモリ / コールドスタート            │
+│   --region=asia-northeast1         │ │                                            │
+└────────────────────────────────────┘ └────────────────────────────────────────────┘
 
-★ デバッグはローカルで同じイメージを動かす
-   docker run -p 8080:8080 -e ... [イメージ]
+┌──────────────────────────────────────────────────────────────┐
+│※ 入れないなら、必要な情報はログに出す(コンテナ運用の基本)     │
+│   デバッグはローカルで同じイメージを動かす:                    │
+│   docker run -p 8080:8080 -e ... [イメージ]                    │
+└──────────────────────────────────────────────────────────────┘
 ```
+
+> **確認済み(2026-12-16、Cloud Shell)**: gcloud 594.0.1 で `gcloud run services logs read` は GA(beta なし)で使える。
 
 **[話す]** AWSでは ECS Exec でコンテナに入れる。
 Cloud Run にも SSH 機能はあるが、Preview の機能で、IAP と専用のロールの設定が要る。
@@ -1254,26 +1199,42 @@ Cloud Run にも SSH 機能はあるが、Preview の機能で、IAP と専用�
 
 ### S37 | カスタムドメインで見えるようにする
 
+<!-- slide-id: g036slide -->
+
+**[図版]** (2026-12-16 作り直し)2つの URL を枠で示す(今の URL は灰色、第3回のドメインは緑)。
+その下に流れ図: ブラウザ → ドメイン・証明書(第3回のまま)→ ロードバランサ から2本の矢印。
+上は灰色の破線「外す」で VM(第3回)へ、下は青の実線「今日つなぐ」で Cloud Run へ。
+下に黄色の ※ 枠。
+
 **[本文]**
 
 ```
-◼今は Cloud Run のURLでしかアクセスできない
-
-  https://[自分の名前]-app-xxxxx.asia-northeast1.run.app
+◼今は Cloud Run の URL でしかアクセスできない
+  [https://[自分の名前]-app-xxxxx.asia-northeast1.run.app]
 
 ◼第3回で作ったドメインで見えるようにする
+  [https://[自分の名前].infra-study-gcp.sumsp.jp]
 
-  https://[自分の名前].infra-study-gcp.sumsp.jp
+                                              外す
+                                          ┌ - - - - → [VM(第3回)]
+[ブラウザ] → [ドメイン・証明書] → [ロード     │
+             (第3回のまま)       バランサ]──┤ 今日つなぐ
+                                          └─────────→ [Cloud Run]
 
-★ ドメインも証明書もそのまま
-   ロードバランサの向き先だけ Cloud Run にします
+┌──────────────────────────────────────┐
+│※ ドメインも証明書もそのまま            │
+│   ロードバランサの向き先だけ Cloud Run にする│
+└──────────────────────────────────────┘
 ```
 
 ---
 
 ### S38 | サーバレスNEG ★
 
+<!-- slide-id: g037slide -->
+
 **[図版]** **新規作成**。第3回のインスタンスグループとの比較。
+2026-12-16: 図を中央に寄せ、右列の「不要」を緑の太字にした。130.211.0.0/22 の行頭の空白を削除。
 
 ```
    第3回                              今日
@@ -1368,29 +1329,35 @@ resource "google_compute_global_forwarding_rule" "https" {
 
 ### S40 | 部品が分かれている利点 ★
 
-**[図版]** 第3回 S25 の「LBは6つのリソースでできている」図を再掲。
+<!-- slide-id: g039slide -->
+
+**[図版]**(2026-12-16 作り直し)左に緑の点線で囲んだ「そのまま使う(第3回のまま)」の4段
+(DNSレコード → グローバルIP → 転送ルール → プロキシ + SSL証明書)。
+そこから黄色の「URLマップ」(向き先だけ変える)へ矢印。
+URLマップの先は2本に分かれる。下の青い行が「今日つなぐ(切り替え先)」
+(バックエンドサービス → サーバレスNEG → Cloud Run)、
+上のグレーの点線の行が「残す(誰も呼ばない。戻せばロールバック)」
+(バックエンドサービス → インスタンスグループ → VM)。下に黄色の ※ 枠。
 
 **[本文]**
 
 ```
 ◼第3回で「なぜ6つに分かれているのか」と言いました
-
   役割ごとに独立しているので、使い回せる
 
-◼今日それが効いています
+ ┌ そのまま使う(第3回のまま) ┐
+ │ DNSレコード                │        残す(誰も呼ばない。戻せばロールバック)
+ │   ↓                        │    ┌╌→ バックエンドサービス → インスタンスグループ → VM
+ │ グローバルIP               │    ╎
+ │   ↓                        │    ╎
+ │ 転送ルール                 │    ╎
+ │   ↓                        │    ╎
+ │ プロキシ + SSL証明書 ──────┼──→ URLマップ ──→ バックエンドサービス → サーバレスNEG → Cloud Run
+ └────────────────────────────┘   向き先だけ変える   今日つなぐ(切り替え先)
 
-  そのまま使うもの
-    グローバルIP      第3回で作ったもの
-    SSL証明書         第3回で作ったもの(再発行不要)
-    DNSレコード       第3回で作ったもの
-
-  差し替えるもの
-    URLマップの向き先   VM → Cloud Run
-
-★ ドメインも証明書も変えずに、中身だけ入れ替えられる
-★ VMのバックエンドサービスは残してあります
+※ ドメインも証明書も変えずに、中身だけ入れ替えられる
+※ VMのバックエンドサービスは残してあります
    問題があれば default_service を戻すだけでロールバックできる
-
    実際の移行でもこの手順を取ります
 ```
 
@@ -1403,7 +1370,11 @@ resource "google_compute_global_forwarding_rule" "https" {
 
 <!-- slide-id: g040slide -->
 
-**[図版]** ブラウザの表示。**新規スクリーンショット**。
+**[図版]**(2026-12-16 作り直し)コマンド枠の下に、ターミナル風の枠
+(見出しの帯に curl コマンドとカスタムドメイン、本文にアプリの表示。「成功」は緑の太字)。
+右に緑のカード(証明書はそのまま、再発行は起きない)と青のカード(中身だけ VM → Cloud Run)。
+下に黄色の ※ 枠(apply 直後は繋がらない、5〜10分)。
+アクセス結果を見せるページ(S28・S34・S41)はこの型に揃えている。確認はどれも curl で行う。
 
 **[本文]**
 
@@ -1413,20 +1384,18 @@ resource "google_compute_global_forwarding_rule" "https" {
 
 ◼カスタムドメインでアクセス
 
-  https://[自分の名前].infra-study-gcp.sumsp.jp
+ ┌────────────────────────────────────────────────┐   ┌──────────────────────┐
+ │ curl https://[自分の名前].infra-study-gcp.sumsp.jp │   │ 証明書はそのまま      │
+ ├────────────────────────────────────────────────┤   │ 再発行は起きない      │
+ │  Hello, Infra Study                            │   └──────────────────────┘
+ │  hostname: localhost                           │   ┌──────────────────────┐
+ │  DB接続(PostgreSQL): 成功                      │   │ 中身だけ入れ替わった  │
+ │  Cache接続: 成功                               │   │ VM → Cloud Run       │
+ │  Spanner接続: 成功                             │   └──────────────────────┘
+ └────────────────────────────────────────────────┘
 
-  Hello, Infra Study
-  hostname: localhost
-  DB接続(PostgreSQL): 成功
-  Cache接続: 成功
-  Spanner接続: 成功
-
-★ 証明書はそのまま。ブラウザの鍵マークも変わりません
-★ 中身だけ VM から Cloud Run に入れ替わりました
-
-★ apply 直後はまだ繋がりません
-   ロードバランサの設定が行き渡るまで 5〜10分 かかります
-   第3回のときと同じです
+※ apply 直後はまだ繋がらない
+   ロードバランサの設定が行き渡るまで 5〜10分 かかる
 ```
 
 > **検証済み(2026-08-28)**: apply完了から **約7分30秒**で HTTP 200。
@@ -1437,21 +1406,30 @@ resource "google_compute_global_forwarding_rule" "https" {
 
 ### S42 | VMはもう要らない
 
+<!-- slide-id: g041slide -->
+
+**[図版]**(2026-12-16 作り直し)「実際の移行の流れ」を3枚のカードで横に並べる
+(① 青 / ② グレー / ③ 緑、間に矢印)。その下に「要らなくなったもの」を
+取り消し線付きのグレーのチップで並べる。下に黄色の ※ 枠。
+
 **[本文]**
 
 ```
-◼第3回・第4回で使っていたVMは、もう使っていません
+◼第3回・第4回で使っていた VM は、もう使っていない
+  ロードバランサは Cloud Run を向いている。VM 側は残っているが、誰も呼ばない
 
-  ロードバランサは Cloud Run を向いている
-  VMのバックエンドサービスは残っているが、誰も呼ばない
+◼実際の移行の流れ
+  ① 今日: 切り替える          向き先を VM → Cloud Run に
+     ↓
+  ② しばらく: VM を残す       問題があれば向き先を戻す
+     ↓
+  ③ 確認できたら: VM を消す   第6回以降は Cloud Run が本体
 
-◼実際の移行では
-  しばらく残しておいて、問題がないことを確認してから消す
+◼Cloud Run では要らなくなったもの
+  [VM] [インスタンスグループ] [ヘルスチェック] [Firewall Rule] [自動起動・冗長化(宿題)]
+  (スライドでは全部に取り消し線)
 
-◼次回(第6回)以降
-  VMは使いません。Cloud Run が本体になります
-
-★ 第3回の宿題でやったこと(自動起動、冗長化)が
+※ 第3回の宿題でやったこと(自動起動、冗長化)が
    全部要らなくなったことを確認してみてください
 ```
 
@@ -1751,7 +1729,7 @@ AWS版 第6回との対応:
 | 1. ecr | 1. artifact_registry | ログインが1行になる |
 | 2. iam | (2. cloud_run に統合) | タスク実行ロールが不要 |
 | 3. secret | (2. cloud_run に統合) | Cloud SQL のパスワードだけを Secret Manager に入れる(第1回宿題2と同じ形) |
-| 4. ecs | 2. cloud_run | **10リソース以上 → 6リソース**(うち3つは Secret Manager) |
+| 4. ecs | 2. cloud_run | **10リソース以上 → 7リソース**(公開設定の IAM を含む。うち3つは Secret Manager) |
 | — | 3. vpc_egress | **新規**。AWSには無い概念 |
 | — | 4. loadbalancer | AWS版はECSサービスがターゲットグループに直接登録できた |
 
@@ -1930,7 +1908,7 @@ roles/run.admin        run.services.setIamPolicy
 
 | スライド | 内容 | 優先度 |
 |---|---|---|
-| S23 | ECS 10リソース vs Cloud Run 3リソース | **最高** |
+| S23 | ECS 10リソース vs Cloud Run 7リソース | **最高** |
 | S29 | Cloud Run がVPCの外にいる図 | **最高** |
 | S32 | Direct VPC egress | 高 |
 | S38 | インスタンスグループ vs サーバレスNEG | 高 |
@@ -1962,7 +1940,7 @@ roles/run.admin        run.services.setIamPolicy
 
 残してあるもの(ユーザー判断が要る):
 
-- S08 の AWS との対応表、S22 / S23 の ECS + Fargate との比較(「10リソース以上」と「3リソース」を含む)。AWS 比較のページ自体は、ユーザー未回答のため削除していない
+- S08 の AWS との対応表、S23 の ECS + Fargate との比較(「10リソース以上」と「7リソース」を含む)。S22(ECS + Fargate の構成)は 2026-12-16 にユーザーの指示で削除し、S23 にまとめた
 - S20 は本文が無い区切りのページ(「Artifact Registry 完了」。新規スクリーンショットの予定)
 - S47b ③④(旧「宿題3 調べ物」の課題)は、新しい調べ物を足さないため内容を変えずに残した
 
